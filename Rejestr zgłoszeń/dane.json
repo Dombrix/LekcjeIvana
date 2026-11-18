@@ -1,0 +1,20 @@
+[
+    {
+        "id": 1,
+        "tytul": "Wymiana klawiatury",
+        "kategoria": "Sprzęt",
+        "priorytet": "normalny",
+        "cenaCzesci": 20,
+        "liczbaCzesci": 3,
+        "status": "otwarte"
+    },
+    {
+        "id": 2,
+        "tytul": "Aktualizacja programu",
+        "kategoria": "Oprogramowanie",
+        "priorytet": "pilny",
+        "cenaCzesci": 0,
+        "liczbaCzesci": 0,
+        "status": "zakończone"
+    }
+]
