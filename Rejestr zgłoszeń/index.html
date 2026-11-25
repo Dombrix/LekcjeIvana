@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
     <link rel="stylesheet" href="style.css">
-    <script src="script.js" type="module"></script>
+    <script src="script.js" type="module" defer></script>
 </head>
 <body>
     <h1>Rejestr zgłoszeń</h1>
@@ -17,14 +17,13 @@
         <label for="piorytet">Priorytet:</label>
         <input type="text" id="piorytet" name="piorytet" required><br>
         <label for="cena">Cena części:</label>
-        <input type="text" id="cena" name="cena" required><br>
+        <input type="number" id="cena" name="cena" required><br>
         <label for="ilosc">Ilość części:</label>
-        <input type="text" id="ilosc" name="ilosc" required><br>
+        <input type="number" id="ilosc" name="ilosc" required><br>
     </form>
 
     <div id="lista">
 
     </div>
-
 </body>
 </html>
