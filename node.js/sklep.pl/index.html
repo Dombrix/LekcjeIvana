@@ -78,7 +78,9 @@
         }
         .new-chat:hover { border-color: var(--purple); background: rgba(157, 101, 240, .18); }
         .sidebar-label { margin: 31px 0 12px 8px; color: #777083; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
-        .history-item { padding: 10px 11px; border-radius: 9px; color: #b6b0c2; font-size: 13px; }
+        .history-list { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; }
+        .history-item { width: 100%; padding: 10px 11px; border: 0; border-radius: 9px; background: transparent; color: #b6b0c2; font-size: 13px; text-align: left; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+        .history-item:hover { background: rgba(255, 255, 255, .035); }
         .history-item.active { background: rgba(255, 255, 255, .055); color: #f0eaff; }
         .sidebar-bottom { margin-top: auto; padding: 13px 10px 0; border-top: 1px solid var(--line); }
         .local-note { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); font-size: 11px; line-height: 1.6; }
@@ -134,6 +136,7 @@
         .avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; font-size: 15px; }
         .message.user .avatar { background: #312a40; color: #d9c9f5; box-shadow: none; font-size: 12px; }
         .bubble { max-width: min(84%, 570px); padding: 11px 14px; border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; background: var(--panel); color: #ded9e8; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .emotion-note { display: block; margin-top: 7px; color: #a997c2; font-size: 10px; }
         .message.user .bubble { border-color: rgba(176, 128, 255, .19); border-radius: 14px 4px 14px 14px; background: rgba(148, 93, 220, .16); color: #f1e8ff; }
         .typing { display: flex; gap: 4px; align-items: center; min-height: 22px; }
         .typing i { width: 5px; height: 5px; border-radius: 50%; background: #b697e2; animation: pulse 1s infinite alternate; }
@@ -182,7 +185,7 @@
             <div class="brand"><div class="brand-icon" aria-hidden="true">✦</div><div class="brand-name">violet<span>ai</span></div></div>
             <button class="new-chat" id="newChatButton" type="button"><span aria-hidden="true">＋</span> Nowa rozmowa</button>
             <div class="sidebar-label">HISTORIA</div>
-            <div class="history-item active">✦ &nbsp; Nowa rozmowa</div>
+            <div class="history-list" id="historyList" aria-label="Zapisane rozmowy"></div>
             <div class="sidebar-bottom">
                 <div class="local-note"><span aria-hidden="true">✧</span><div>Asystent działa lokalnie i odpowiada na podstawie prostych reguł.</div></div>
             </div>
@@ -191,14 +194,14 @@
         <main class="main">
             <header class="topbar">
                 <div class="topbar-title">Asystent AI</div>
-                <div class="status"><span class="status-dot"></span>Gotowy do rozmowy</div>
+                <div class="status" aria-live="polite"><span class="status-dot"></span><span id="statusText">Ton: spokojny (symulowany)</span></div>
             </header>
 
             <section class="conversation" aria-label="Rozmowa z asystentem">
                 <div class="welcome" id="welcome">
                     <div class="welcome-mark" aria-hidden="true">✦</div>
                     <h1>W czym mogę pomóc?</h1>
-                    <p>Zapytaj o coś albo wybierz jedną z podpowiedzi.<br>Jestem prostym asystentem działającym lokalnie.</p>
+                    <p>Zapytaj o coś albo wybierz jedną z podpowiedzi.<br>To lokalny asystent oparty na regułach; jego emocje są tylko symulowanym tonem.</p>
                 </div>
 
                 <div class="messages" id="messages" role="log" aria-live="polite"></div>
@@ -216,7 +219,7 @@
                         <button class="send-button" id="sendButton" type="submit" aria-label="Wyślij wiadomość">↑</button>
                     </div>
                 </form>
-                <p class="disclaimer">Violet AI może się mylić. Nie wpisuj danych wrażliwych.</p>
+                <p class="disclaimer">Violet AI działa lokalnie według prostych reguł, nie odczuwa emocji i może się mylić. Nie wpisuj danych wrażliwych.</p>
             </section>
         </main>
     </div>
@@ -229,7 +232,116 @@
         const suggestions = document.getElementById("suggestions");
         const sendButton = document.getElementById("sendButton");
         const newChatButton = document.getElementById("newChatButton");
+        const historyList = document.getElementById("historyList");
+        const statusText = document.getElementById("statusText");
+        const topbarTitle = document.querySelector(".topbar-title");
+        const storageKey = "violet-ai-conversations-v1";
+        let storageError = false;
+        let conversations = loadConversations();
+        let activeConversationId = null;
         let responseTimer = null;
+        let responseRow = null;
+
+        function loadConversations() {
+            try {
+                const saved = localStorage.getItem(storageKey);
+                if (!saved) return [];
+                const parsed = JSON.parse(saved);
+                if (!Array.isArray(parsed) || parsed.some(function (conversation) {
+                    return !conversation || typeof conversation.id !== "string" ||
+                        typeof conversation.title !== "string" || !Array.isArray(conversation.messages) ||
+                        conversation.messages.some(function (message) {
+                            return !message || typeof message.text !== "string" ||
+                                (message.sender !== "user" && message.sender !== "assistant");
+                        });
+                })) {
+                    throw new Error("Nieprawidłowy format zapisanej historii.");
+                }
+                return parsed;
+            } catch (error) {
+                console.error("Nie udało się odczytać historii rozmów:", error);
+                storageError = true;
+                return [];
+            }
+        }
+
+        function saveConversations() {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(conversations));
+                storageError = false;
+            } catch (error) {
+                console.error("Nie udało się zapisać historii rozmów:", error);
+                storageError = true;
+            }
+            updateStatus();
+        }
+
+        function updateStatus(mood) {
+            statusText.textContent = storageError
+                ? "Błąd zapisu historii"
+                : "Ton: " + (mood || "spokojny") + " (symulowany)";
+            statusText.title = storageError ? "Przeglądarka nie pozwoliła zapisać historii." : "To tylko styl odpowiedzi, nie prawdziwe emocje.";
+        }
+
+        function getActiveConversation() {
+            return conversations.find(function (conversation) {
+                return conversation.id === activeConversationId;
+            });
+        }
+
+        function renderHistory() {
+            historyList.replaceChildren();
+            conversations.slice().reverse().forEach(function (conversation) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "history-item" + (conversation.id === activeConversationId ? " active" : "");
+                button.textContent = "✦  " + conversation.title;
+                button.title = conversation.title;
+                button.setAttribute("aria-current", conversation.id === activeConversationId ? "page" : "false");
+                button.addEventListener("click", function () {
+                    openConversation(conversation.id);
+                });
+                historyList.appendChild(button);
+            });
+        }
+
+        function openConversation(id) {
+            window.clearTimeout(responseTimer);
+            responseTimer = null;
+            if (responseRow) responseRow.remove();
+            responseRow = null;
+            sendButton.disabled = false;
+            activeConversationId = id;
+            const conversation = getActiveConversation();
+            messages.replaceChildren();
+            if (conversation) {
+                conversation.messages.forEach(function (message) {
+                    addMessage(message.text, message.sender, message.mood);
+                });
+                topbarTitle.textContent = conversation.title;
+            } else {
+                topbarTitle.textContent = "Asystent AI";
+            }
+            welcome.hidden = Boolean(conversation && conversation.messages.length);
+            suggestions.hidden = Boolean(conversation && conversation.messages.length);
+            renderHistory();
+            const lastAssistantMessage = conversation && conversation.messages.slice().reverse().find(function (message) {
+                return message.sender === "assistant";
+            });
+            updateStatus(lastAssistantMessage && lastAssistantMessage.mood);
+        }
+
+        function createConversation(firstMessage) {
+            const conversation = {
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+                title: firstMessage.length > 34 ? firstMessage.slice(0, 34).trimEnd() + "…" : firstMessage,
+                messages: []
+            };
+            conversations.push(conversation);
+            activeConversationId = conversation.id;
+            topbarTitle.textContent = conversation.title;
+            return conversation;
+        }
 
         function getCalculationReply(message) {
             const expression = message.trim();
@@ -328,6 +440,14 @@
             return /(^|[^a-z0-9])(?:super|swietn[a-z]*|genialn[a-z]*|rewelacyjn[a-z]*|fantastyczn[a-z]*|wspanial[a-z]*|dobr(?:y|a|e|ze)|fajn[a-z]*|najlepsz[a-z]*|brawo|kocham\s+cie|sztos)(?=$|[^a-z0-9])/.test(text);
         }
 
+        function getSimulatedMood(message) {
+            if (isInsult(message)) return "wspierający";
+            if (isPraise(message)) return "radosny";
+            const text = normalizeText(message);
+            if (text.includes("czesc") || text.includes("hej") || text.includes("siema") || text.includes("witaj")) return "przyjazny";
+            return "spokojny";
+        }
+
         function showConfetti() {
             if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -381,7 +501,7 @@
             }
         }
 
-        function addMessage(text, sender) {
+        function addMessage(text, sender, mood) {
             const row = document.createElement("div");
             row.className = "message " + sender;
 
@@ -392,7 +512,13 @@
 
             const bubble = document.createElement("div");
             bubble.className = "bubble";
-            bubble.textContent = text;
+            bubble.appendChild(document.createTextNode(text));
+            if (sender === "assistant" && mood) {
+                const emotionNote = document.createElement("span");
+                emotionNote.className = "emotion-note";
+                emotionNote.textContent = "Ton: " + mood + " · symulowany";
+                bubble.appendChild(emotionNote);
+            }
 
             row.append(avatar, bubble);
             messages.appendChild(row);
@@ -404,9 +530,14 @@
             const message = text.trim();
             if (!message || sendButton.disabled) return;
 
+            const conversation = getActiveConversation() || createConversation(message);
             welcome.hidden = true;
             suggestions.hidden = true;
             addMessage(message, "user");
+            conversation.messages.push({ text: message, sender: "user" });
+            conversation.updatedAt = new Date().toISOString();
+            saveConversations();
+            renderHistory();
             input.value = "";
             input.style.height = "auto";
             sendButton.disabled = true;
@@ -415,11 +546,20 @@
             row.className = "message assistant";
             row.innerHTML = '<div class="avatar" aria-hidden="true">✦</div><div class="bubble"><span class="typing" aria-label="Asystent pisze"><i></i><i></i><i></i></span></div>';
             messages.appendChild(row);
+            responseRow = row;
             row.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
             responseTimer = window.setTimeout(function () {
                 row.remove();
-                addMessage(getReply(message), "assistant");
+                responseRow = null;
+                const reply = getReply(message);
+                const mood = getSimulatedMood(message);
+                addMessage(reply, "assistant", mood);
+                conversation.messages.push({ text: reply, sender: "assistant", mood: mood });
+                conversation.updatedAt = new Date().toISOString();
+                saveConversations();
+                updateStatus(mood);
+                renderHistory();
                 if (isPraise(message)) showConfetti();
                 sendButton.disabled = false;
                 responseTimer = null;
@@ -449,15 +589,14 @@
         });
 
         newChatButton.addEventListener("click", function () {
-            window.clearTimeout(responseTimer);
-            responseTimer = null;
-            messages.replaceChildren();
-            welcome.hidden = false;
-            suggestions.hidden = false;
-            sendButton.disabled = false;
+            openConversation(null);
             input.value = "";
             input.focus();
         });
+
+        renderHistory();
+        if (conversations.length) openConversation(conversations[conversations.length - 1].id);
+        else updateStatus();
     </script>
 </body>
 </html>
