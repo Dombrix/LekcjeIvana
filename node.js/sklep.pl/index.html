@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#100d18">
+    <title>Violet AI — Twój asystent</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #100d18;
+            --panel: #171321;
+            --panel-soft: #1d1929;
+            --line: rgba(255, 255, 255, .08);
+            --text: #f5f1ff;
+            --muted: #9c95aa;
+            --purple: #a875ff;
+            --purple-bright: #bd91ff;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 50% -15%, rgba(128, 69, 220, .19), transparent 38%),
+                var(--bg);
+            color: var(--text);
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        button, textarea { font: inherit; }
+        button { color: inherit; }
+
+        .app {
+            display: flex;
+            min-height: 100vh;
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        .sidebar {
+            display: flex;
+            width: 258px;
+            flex: 0 0 258px;
+            flex-direction: column;
+            padding: 27px 19px 20px;
+            border-right: 1px solid var(--line);
+            background: rgba(16, 13, 24, .72);
+        }
+
+        .brand { display: flex; align-items: center; gap: 11px; margin: 0 0 38px 4px; }
+        .brand-icon, .avatar {
+            display: grid;
+            place-items: center;
+            color: white;
+            background: linear-gradient(145deg, #c08cff, #7440d5);
+            box-shadow: 0 5px 24px rgba(153, 94, 255, .25);
+        }
+        .brand-icon { width: 34px; height: 34px; border-radius: 11px; font-size: 19px; }
+        .brand-name { font-size: 16px; font-weight: 720; letter-spacing: -.3px; }
+        .brand-name span { color: var(--purple-bright); }
+
+        .new-chat {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(185, 143, 255, .35);
+            border-radius: 11px;
+            background: rgba(157, 101, 240, .1);
+            color: #e6d5ff;
+            cursor: pointer;
+            transition: background .2s, border-color .2s;
+        }
+        .new-chat:hover { border-color: var(--purple); background: rgba(157, 101, 240, .18); }
+        .sidebar-label { margin: 31px 0 12px 8px; color: #777083; font-size: 10px; font-weight: 700; letter-spacing: 1.4px; }
+        .history-item { padding: 10px 11px; border-radius: 9px; color: #b6b0c2; font-size: 13px; }
+        .history-item.active { background: rgba(255, 255, 255, .055); color: #f0eaff; }
+        .sidebar-bottom { margin-top: auto; padding: 13px 10px 0; border-top: 1px solid var(--line); }
+        .local-note { display: flex; align-items: flex-start; gap: 9px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+        .local-note span { color: #9a72df; }
+
+        .main { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+        .topbar {
+            display: flex;
+            min-height: 72px;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 34px;
+            border-bottom: 1px solid var(--line);
+        }
+        .topbar-title { font-size: 14px; font-weight: 600; }
+        .status { display: flex; align-items: center; gap: 8px; color: #aaa3b5; font-size: 12px; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #8cdaaa; box-shadow: 0 0 10px rgba(140, 218, 170, .45); }
+
+        .conversation {
+            display: flex;
+            width: min(760px, 100%);
+            flex: 1;
+            flex-direction: column;
+            align-self: center;
+            padding: 46px 28px 25px;
+        }
+        .welcome { margin: auto 0 27px; text-align: center; }
+        .welcome-mark {
+            display: grid;
+            width: 57px;
+            height: 57px;
+            place-items: center;
+            margin: 0 auto 20px;
+            border: 1px solid rgba(190, 145, 255, .25);
+            border-radius: 19px;
+            background: linear-gradient(145deg, rgba(174, 119, 255, .2), rgba(108, 65, 169, .12));
+            color: #d3b6ff;
+            font-size: 27px;
+            box-shadow: 0 10px 40px rgba(123, 68, 202, .13);
+        }
+        h1 { margin: 0; font-size: clamp(26px, 4vw, 35px); font-weight: 680; letter-spacing: -1.15px; }
+        .welcome p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+        .messages {
+            display: flex;
+            flex-direction: column;
+            gap: 21px;
+            width: 100%;
+            margin: 0 0 20px;
+        }
+        .message { display: flex; align-items: flex-start; gap: 11px; animation: appear .22s ease-out; }
+        .message.user { flex-direction: row-reverse; }
+        .avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; font-size: 15px; }
+        .message.user .avatar { background: #312a40; color: #d9c9f5; box-shadow: none; font-size: 12px; }
+        .bubble { max-width: min(84%, 570px); padding: 11px 14px; border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; background: var(--panel); color: #ded9e8; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .message.user .bubble { border-color: rgba(176, 128, 255, .19); border-radius: 14px 4px 14px 14px; background: rgba(148, 93, 220, .16); color: #f1e8ff; }
+        .typing { display: flex; gap: 4px; align-items: center; min-height: 22px; }
+        .typing i { width: 5px; height: 5px; border-radius: 50%; background: #b697e2; animation: pulse 1s infinite alternate; }
+        .typing i:nth-child(2) { animation-delay: .2s; }
+        .typing i:nth-child(3) { animation-delay: .4s; }
+        @keyframes pulse { to { opacity: .3; transform: translateY(-3px); } }
+        @keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 0 0 19px; }
+        .suggestion { padding: 9px 13px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .025); color: #c4bdcf; font-size: 11px; cursor: pointer; transition: .2s; }
+        .suggestion:hover { border-color: rgba(184, 137, 255, .5); background: rgba(155, 103, 230, .1); color: #eee2ff; }
+
+        .composer { padding: 10px 12px 9px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 15px; background: #191522; box-shadow: 0 12px 38px rgba(0, 0, 0, .18); transition: border-color .2s; }
+        .composer:focus-within { border-color: rgba(177, 130, 255, .58); }
+        .composer textarea { display: block; width: 100%; min-height: 29px; max-height: 140px; resize: none; padding: 3px 4px 8px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13px; line-height: 1.6; }
+        .composer textarea::placeholder { color: #777181; }
+        .composer-bottom { display: flex; align-items: center; justify-content: space-between; }
+        .input-hint { color: #777181; font-size: 10px; }
+        .send-button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 10px; background: linear-gradient(145deg, #b37cff, #8750df); color: white; font-size: 17px; cursor: pointer; transition: opacity .2s, transform .2s; }
+        .send-button:hover { transform: translateY(-1px); }
+        .send-button:disabled { opacity: .45; cursor: not-allowed; }
+        .disclaimer { margin: 11px 0 0; color: #6f6979; font-size: 10px; text-align: center; }
+
+        .confetti-layer { position: fixed; z-index: 10; inset: 0; overflow: hidden; pointer-events: none; }
+        .confetti-piece { position: absolute; top: -14px; width: 9px; height: 13px; border-radius: 2px; animation: confetti-fall var(--duration) var(--delay) ease-in forwards; }
+        @keyframes confetti-fall {
+            to { transform: translate3d(var(--drift), 110vh, 0) rotate(var(--spin)); opacity: .85; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .confetti-piece { animation: none; }
+        }
+
+        @media (max-width: 680px) {
+            .sidebar { display: none; }
+            .topbar { min-height: 60px; padding: 0 19px; }
+            .conversation { padding: 35px 17px 19px; }
+            .welcome { margin-top: auto; }
+            .input-hint { font-size: 9px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar" aria-label="Panel boczny">
+            <div class="brand"><div class="brand-icon" aria-hidden="true">✦</div><div class="brand-name">violet<span>ai</span></div></div>
+            <button class="new-chat" id="newChatButton" type="button"><span aria-hidden="true">＋</span> Nowa rozmowa</button>
+            <div class="sidebar-label">HISTORIA</div>
+            <div class="history-item active">✦ &nbsp; Nowa rozmowa</div>
+            <div class="sidebar-bottom">
+                <div class="local-note"><span aria-hidden="true">✧</span><div>Asystent działa lokalnie i odpowiada na podstawie prostych reguł.</div></div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div class="topbar-title">Asystent AI</div>
+                <div class="status"><span class="status-dot"></span>Gotowy do rozmowy</div>
+            </header>
+
+            <section class="conversation" aria-label="Rozmowa z asystentem">
+                <div class="welcome" id="welcome">
+                    <div class="welcome-mark" aria-hidden="true">✦</div>
+                    <h1>W czym mogę pomóc?</h1>
+                    <p>Zapytaj o coś albo wybierz jedną z podpowiedzi.<br>Jestem prostym asystentem działającym lokalnie.</p>
+                </div>
+
+                <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+                <div class="suggestions" id="suggestions" aria-label="Przykładowe pytania">
+                    <button class="suggestion" type="button">Co potrafisz?</button>
+                    <button class="suggestion" type="button">Opowiedz ciekawostkę</button>
+                    <button class="suggestion" type="button">Jak się uczysz?</button>
+                </div>
+
+                <form class="composer" id="chatForm">
+                    <textarea id="messageInput" rows="1" maxlength="500" placeholder="Napisz wiadomość..." aria-label="Wiadomość do asystenta"></textarea>
+                    <div class="composer-bottom">
+                        <span class="input-hint">Enter — wyślij · Shift + Enter — nowa linia</span>
+                        <button class="send-button" id="sendButton" type="submit" aria-label="Wyślij wiadomość">↑</button>
+                    </div>
+                </form>
+                <p class="disclaimer">Violet AI może się mylić. Nie wpisuj danych wrażliwych.</p>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById("chatForm");
+        const input = document.getElementById("messageInput");
+        const messages = document.getElementById("messages");
+        const welcome = document.getElementById("welcome");
+        const suggestions = document.getElementById("suggestions");
+        const sendButton = document.getElementById("sendButton");
+        const newChatButton = document.getElementById("newChatButton");
+        let responseTimer = null;
+
+        function getCalculationReply(message) {
+            const expression = message.trim();
+            if (!/^[\d.,+\-*/^()\s]+$/.test(expression) || !/[+\-*/^]/.test(expression)) return null;
+            if (expression.length > 120) return "To działanie jest za długie. Spróbuj podać krótsze.";
+
+            const tokens = [];
+            const tokenPattern = /\s*(?:(\d+(?:[.,]\d*)?|[.,]\d+)|([+\-*/^()]))/y;
+            let position = 0;
+
+            while (position < expression.length) {
+                tokenPattern.lastIndex = position;
+                const match = tokenPattern.exec(expression);
+                if (!match) return "Niepoprawne działanie. Użyj liczb oraz znaków +, -, *, /, ^ i nawiasów.";
+                tokens.push(match[1] !== undefined ? Number(match[1].replace(",", ".")) : match[2]);
+                position = tokenPattern.lastIndex;
+            }
+
+            if (tokens.length > 80) return "To działanie ma zbyt wiele elementów. Spróbuj je uprościć.";
+
+            let index = 0;
+            function parsePrimary() {
+                const token = tokens[index++];
+                if (typeof token === "number") return token;
+                if (token === "(") {
+                    const value = parseExpression();
+                    if (tokens[index++] !== ")") throw new Error("Brak nawiasu zamykającego.");
+                    return value;
+                }
+                throw new Error("Nieoczekiwana wartość.");
+            }
+
+            function parsePower() {
+                const base = parsePrimary();
+                if (tokens[index] === "^") {
+                    index++;
+                    return Math.pow(base, parseUnary());
+                }
+                return base;
+            }
+
+            function parseUnary() {
+                if (tokens[index] === "+") {
+                    index++;
+                    return parseUnary();
+                }
+                if (tokens[index] === "-") {
+                    index++;
+                    return -parseUnary();
+                }
+                return parsePower();
+            }
+
+            function parseTerm() {
+                let value = parseUnary();
+                while (tokens[index] === "*" || tokens[index] === "/") {
+                    const operator = tokens[index++];
+                    const next = parseUnary();
+                    if (operator === "/" && next === 0) throw new Error("Nie można dzielić przez zero.");
+                    value = operator === "*" ? value * next : value / next;
+                }
+                return value;
+            }
+
+            function parseExpression() {
+                let value = parseTerm();
+                while (tokens[index] === "+" || tokens[index] === "-") {
+                    const operator = tokens[index++];
+                    const next = parseTerm();
+                    value = operator === "+" ? value + next : value - next;
+                }
+                return value;
+            }
+
+            try {
+                const result = parseExpression();
+                if (index !== tokens.length) throw new Error("Niepoprawny zapis działania.");
+                if (!Number.isFinite(result)) throw new Error("Wynik jest poza zakresem.");
+                return "Wynik: " + Number(result.toPrecision(12)).toLocaleString("pl-PL", { maximumSignificantDigits: 12 });
+            } catch (error) {
+                return error.message;
+            }
+        }
+
+        function normalizeText(message) {
+            return message.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function isInsult(message) {
+            const text = normalizeText(message);
+            return /(^|[^a-z0-9])(?:glup[a-z]*|idiot[a-z]*|debil[a-z]*|kretyn[a-z]*|durn[a-z]*|pajac[a-z]*|zjeb[a-z]*|skurwysyn[a-z]*|chuj[a-z]*|spierdalaj|zamknij\s+sie)(?=$|[^a-z0-9])/.test(text);
+        }
+
+        function isPraise(message) {
+            const text = normalizeText(message);
+            return /(^|[^a-z0-9])(?:super|swietn[a-z]*|genialn[a-z]*|rewelacyjn[a-z]*|fantastyczn[a-z]*|wspanial[a-z]*|dobr(?:y|a|e|ze)|fajn[a-z]*|najlepsz[a-z]*|brawo|kocham\s+cie|sztos)(?=$|[^a-z0-9])/.test(text);
+        }
+
+        function showConfetti() {
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+            const colors = ["#bd91ff", "#ff8fcf", "#ffd166", "#8ce0d0", "#a9a0ff"];
+            const layer = document.createElement("div");
+            layer.className = "confetti-layer";
+            layer.setAttribute("aria-hidden", "true");
+
+            for (let i = 0; i < 65; i++) {
+                const piece = document.createElement("span");
+                piece.className = "confetti-piece";
+                piece.style.left = Math.random() * 100 + "%";
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.setProperty("--duration", 1.8 + Math.random() * 1.2 + "s");
+                piece.style.setProperty("--delay", Math.random() * 0.25 + "s");
+                piece.style.setProperty("--drift", (Math.random() * 160 - 80) + "px");
+                piece.style.setProperty("--spin", Math.random() * 900 + "deg");
+                layer.appendChild(piece);
+            }
+
+            document.body.appendChild(layer);
+            window.setTimeout(function () { layer.remove(); }, 3300);
+        }
+
+        function getReply(message) {
+            const text = message.toLowerCase();
+            const calculation = getCalculationReply(message);
+
+            if (calculation !== null) {
+                return calculation;
+            } else if (isInsult(message)) {
+                return "Widzę, że jesteś niezadowolony. Postarajmy się rozmawiać spokojnie — chętnie spróbuję pomóc.";
+            } else if (isPraise(message)) {
+                return "Dziękuję za miłe słowa! Bardzo się cieszę, że mogę pomóc ✨";
+            } else if (text.includes("cześć") || text.includes("czesc") || text.includes("hej") || text.includes("siema") || text.includes("witaj")) {
+                return "Cześć! Miło Cię widzieć 😊 O co chcesz zapytać?";
+            } else if (text.includes("potrafisz") || text.includes("umiesz") || text.includes("możesz") || text.includes("mozesz") || text.includes("pomoc")) {
+                return "Mogę odpowiadać na proste pytania, opowiedzieć ciekawostkę, pomóc wymyślić pomysł albo po prostu porozmawiać. Działam lokalnie na podstawie reguł if/else, więc nie korzystam z zewnętrznego modelu AI.";
+            } else if (text.includes("ciekawost")) {
+                return "Ciekawostka: ośmiornice mają trzy serca, a ich krew jest niebieska! Dwa serca pompują krew do skrzeli, a trzecie — do reszty ciała. 🐙";
+            } else if (text.includes("uczysz") || text.includes("uczenie") || text.includes("działasz") || text.includes("dzialasz") || text.includes("jak")) {
+                return "Nie uczę się ani nie wysyłam wiadomości do internetu. Sprawdzam słowa w Twoim pytaniu i wybieram odpowiedź za pomocą lokalnych instrukcji if/else w JavaScript.";
+            } else if (text.includes("pogod")) {
+                return "Nie mam dostępu do aktualnej pogody, ale możesz sprawdzić ją w aplikacji pogodowej dla swojej lokalizacji. ☁️";
+            } else if (text.includes("dzię") || text.includes("dzieki") || text.includes("dzięki")) {
+                return "Nie ma za co! Jeśli masz jeszcze jakieś pytanie, śmiało pisz ✨";
+            } else if (text.includes("imię") || text.includes("imie") || text.includes("nazywasz")) {
+                return "Jestem Violet AI — prostym, lokalnym asystentem na tej stronie. ✦";
+            } else {
+                return "Dzięki za wiadomość! Nie mam jeszcze odpowiedzi na to pytanie. Spróbuj zapytać o to, co potrafię, poprosić o ciekawostkę albo zapytać, jak działam.";
+            }
+        }
+
+        function addMessage(text, sender) {
+            const row = document.createElement("div");
+            row.className = "message " + sender;
+
+            const avatar = document.createElement("div");
+            avatar.className = "avatar";
+            avatar.setAttribute("aria-hidden", "true");
+            avatar.textContent = sender === "assistant" ? "✦" : "Ty";
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.textContent = text;
+
+            row.append(avatar, bubble);
+            messages.appendChild(row);
+            messages.scrollTop = messages.scrollHeight;
+            row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        function sendMessage(text) {
+            const message = text.trim();
+            if (!message || sendButton.disabled) return;
+
+            welcome.hidden = true;
+            suggestions.hidden = true;
+            addMessage(message, "user");
+            input.value = "";
+            input.style.height = "auto";
+            sendButton.disabled = true;
+
+            const row = document.createElement("div");
+            row.className = "message assistant";
+            row.innerHTML = '<div class="avatar" aria-hidden="true">✦</div><div class="bubble"><span class="typing" aria-label="Asystent pisze"><i></i><i></i><i></i></span></div>';
+            messages.appendChild(row);
+            row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+            responseTimer = window.setTimeout(function () {
+                row.remove();
+                addMessage(getReply(message), "assistant");
+                if (isPraise(message)) showConfetti();
+                sendButton.disabled = false;
+                responseTimer = null;
+                input.focus();
+            }, 550);
+        }
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            sendMessage(input.value);
+        });
+
+        input.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+
+        input.addEventListener("input", function () {
+            input.style.height = "auto";
+            input.style.height = Math.min(input.scrollHeight, 140) + "px";
+        });
+
+        suggestions.addEventListener("click", function (event) {
+            if (event.target.matches(".suggestion")) sendMessage(event.target.textContent);
+        });
+
+        newChatButton.addEventListener("click", function () {
+            window.clearTimeout(responseTimer);
+            responseTimer = null;
+            messages.replaceChildren();
+            welcome.hidden = false;
+            suggestions.hidden = false;
+            sendButton.disabled = false;
+            input.value = "";
+            input.focus();
+        });
+    </script>
+</body>
+</html>
